@@ -10,6 +10,16 @@ overlays (mounted read-only over that image, nothing rebuilt) that make it run o
 makes it fast there. It also has the launchers, the tests behind every number below, and the raw results.
 **No model weights are included.**
 
+**This branch (`nightly-1245441`)** carries the single-GPU overlays as patches against vLLM nightly
+`124544149d2b97548cbac09ded95dbe51da9255f` (`vllm/vllm-openai:nightly-<that sha>`) instead of whole files: one
+`patches/<name>.patch` per file, applied with `git apply` from the directory that holds `vllm/`. The sm_86 port,
+software FP8 KV and PDL-gating overlays are not here because that nightly has them upstream, and
+`inkling2_model.patch` adds `--cpu-offload-gb` / `--cpu-offload-params` for the routed experts of the layers after
+the loop core. `patches/hostar/` (2-GPU) is not ported. `launch/`, `tests/kernels/` and `tools/make_diffs.sh` still
+expect the whole-file layout of `main` and do not work on this branch. The rebase is checked statically only (the
+patches apply, the files parse, their vLLM imports resolve); it has not run on a GPU, and every number below comes
+from `main` on the `:inkling-2-mini` image. [AI:claude-fable-5-2]
+
 ## What precision you are running
 
 The official checkpoint, not a community quant. Nothing is requantized on disk; the table is what the GPU computes with.
@@ -307,7 +317,7 @@ unlock while the module stays loaded (seen here once: 64 instead of 91 TFLOPS, p
 
 ```
 launch/     serve.sh (all switches), 2gpu.sh (PROFILE=262k|512k|1m), 1gpu.sh (PROFILE=128k|262k), image.env (pinned image digest)
-patches/    files mounted over the image (+ hostar/ host-memory collectives, diffs/ vs the stock files)
+patches/    one patch per vLLM file against the pinned nightly (+ hostar/ host-memory collectives, not ported)
 tests/      run_suite.sh and the tests above, data/ (MMLU subset), kernels/ (bit-exactness harnesses)
 tools/      fetch_haystack.sh, gpu_summary.py, gemm_tflops.py, make_diffs.sh, env_report.sh (for issues)
 results/    raw JSON per profile: 2gpu, 1gpu_128k, 1gpu_262k, 2gpu_port_only, 2gpu_nospec, 2gpu_vision, kernels;

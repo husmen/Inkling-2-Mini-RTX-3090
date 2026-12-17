@@ -1,6 +1,8 @@
+diff --git a/vllm/models/inkling2/nvidia/dspark.py b/vllm/models/inkling2/nvidia/dspark.py
+index 6e1755a1..05654cbd 100644
 --- a/vllm/models/inkling2/nvidia/dspark.py
 +++ b/vllm/models/inkling2/nvidia/dspark.py
-@@ -359,6 +359,17 @@
+@@ -359,6 +359,17 @@ class Inkling2MarkovHead(nn.Module):
              head = lm_head_weight[rows].double()
              self.fold_weight[rows].copy_(head @ projection)
              self.fold_bias[rows].copy_(head @ bias)
@@ -18,7 +20,7 @@
  
      def context(self, hidden: torch.Tensor, f_rnn: torch.Tensor) -> torch.Tensor:
          """fp32 `rnn_proj` bias plus its `[hidden, f_rnn]` term for the
-@@ -382,6 +393,11 @@
+@@ -382,6 +393,11 @@ class Inkling2MarkovHead(nn.Module):
          weight = self.rnn_proj.weight[:, : 2 * self.markov_rank]
          raw = torch.addmm(context, inputs, weight.T, out_dtype=torch.float32)
          state, latent = markov_gate(raw, state)
@@ -30,7 +32,7 @@
          return state, torch.addmm(self.fold_bias, latent, self.fold_weight.T)
  
  
-@@ -544,6 +560,13 @@
+@@ -544,6 +560,13 @@ class Inkling2DSparkModel(nn.Module):
      def compute_base_logits(self, hidden_states: torch.Tensor) -> torch.Tensor:
          """TP-local bf16 base logits (bf16 GEMM, as the reference)."""
          assert self.lm_head is not None

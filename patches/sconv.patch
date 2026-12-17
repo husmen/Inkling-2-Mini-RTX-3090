@@ -1,9 +1,11 @@
+diff --git a/vllm/models/inkling2/nvidia/sconv.py b/vllm/models/inkling2/nvidia/sconv.py
+index e87a0331..3d382086 100644
 --- a/vllm/models/inkling2/nvidia/sconv.py
 +++ b/vllm/models/inkling2/nvidia/sconv.py
-@@ -104,6 +104,16 @@
-             4,
-         ):
+@@ -107,6 +107,16 @@ class Inkling2ShortConv(nn.Module):
              return linear_k_groups(x.contiguous(), self.weight_proj, x.dtype)
+         if use_sm12x_bf16_ll_gemm(x, self.weight_proj):
+             return sm12x_bf16_ll_gemm(x, self.weight_proj)
 +        # sm8x patch: cuBLAS takes ~13 us for this (T<=16, 2304) x (16, 2304) GEMM; skinny kernel ~4 us.
 +        if (
 +            2 <= x.shape[0] <= 16

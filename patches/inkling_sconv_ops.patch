@@ -1,6 +1,8 @@
+diff --git a/vllm/models/inkling/nvidia/ops/sconv.py b/vllm/models/inkling/nvidia/ops/sconv.py
+index 28101ec9..53f2315a 100644
 --- a/vllm/models/inkling/nvidia/ops/sconv.py
 +++ b/vllm/models/inkling/nvidia/ops/sconv.py
-@@ -247,7 +247,9 @@
+@@ -247,7 +247,9 @@ def _seq_metadata_kernel(
      tl.store(seq_idx_ptr + offs, tl.where(actual, lo, 0), mask=padded)
      tl.store(
          query_start_ptr + offs,

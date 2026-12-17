@@ -1,0 +1,14 @@
+diff --git a/vllm/models/inkling2/__init__.py b/vllm/models/inkling2/__init__.py
+index 4f2be183..de3b1297 100644
+--- a/vllm/models/inkling2/__init__.py
++++ b/vllm/models/inkling2/__init__.py
+@@ -71,6 +71,9 @@ def __getattr__(name: str):
+ 
+         if current_platform.is_rocm():
+             module = f"{__name__}.amd.{_MODULES[name]}"
++        elif name == "Inkling2DSparkModel":
++            # sm8x overlay: int8 draft (VLLM_INKLING_W8 containing "draft")
++            module = f"{__name__}.nvidia.dspark_boot"
+         else:
+             module = f"{__name__}.nvidia.{_MODULES[name]}"
+         return getattr(import_module(module), name)

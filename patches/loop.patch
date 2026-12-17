@@ -1,8 +1,10 @@
+diff --git a/vllm/models/inkling2/nvidia/loop.py b/vllm/models/inkling2/nvidia/loop.py
+index bce22c4a..5235fc92 100644
 --- a/vllm/models/inkling2/nvidia/loop.py
 +++ b/vllm/models/inkling2/nvidia/loop.py
-@@ -19,6 +19,15 @@
- 
+@@ -21,6 +21,15 @@ from torch import nn
  from vllm.distributed import tensor_model_parallel_all_reduce
+ from vllm.logger import init_logger
  
 +import os as _os
 +
@@ -16,7 +18,7 @@
  from ..configs import Inkling2ModelConfig
  from ..quant_config import Inkling2QuantConfig
  from .model import (
-@@ -63,6 +72,25 @@
+@@ -68,6 +77,25 @@ class Inkling2MessageController(nn.Module):
          return (1.0 - torch.tanh(forget)) * dest + torch.tanh(gain) * message
  
  
@@ -42,22 +44,21 @@
  class Inkling2LoopDecoderLayer(Inkling2DecoderLayer):
      """A loop core layer: per-pass caches and a message controller per
      stream (`LOOP_STREAMS`), whose weights are stacked over the streams."""
-@@ -121,7 +149,13 @@
-         broadcast over streams) and `message`, each output RMS-normalized
-         with its row of `norm_weight` `(S, D)`: bf16 `(S, T, D)`."""
-         pair = pair_rms_norm(dest, message)
--        hidden = torch.bmm(pair, self.controller_down[streams].transpose(1, 2))
-+        down = self.controller_down[streams]
-+        # sm8x patch: cuBLAS runs this (S, T<=16, 4608) x (S, 64, 4608) bmm on 6 CTAs (~28 us); the
-+        # split-K skinny kernel takes ~6 us. Same fp32 accumulation, different summation order.
-+        if _use_skinny(pair, down):
-+            hidden = _skinny_gemm(pair, down)
-+        else:
-+            hidden = torch.bmm(pair, down.transpose(1, 2))
-         gain_forget = torch.bmm(
-             hidden,
-             self.controller_gain_forget[streams].transpose(1, 2),
-@@ -174,6 +208,7 @@
+@@ -132,7 +160,12 @@ class Inkling2LoopDecoderLayer(Inkling2DecoderLayer):
+             hidden = sm12x_bf16_ll_gemm(pair, down)
+             gain_forget = sm12x_bf16_ll_gemm(hidden, up, out_dtype=torch.float32)
+         else:
+-            hidden = torch.bmm(pair, down.transpose(1, 2))
++            # sm8x patch: cuBLAS runs this (S, T<=16, 4608) x (S, 64, 4608) bmm on 6 CTAs (~28 us); the
++            # split-K skinny kernel takes ~6 us. Same fp32 accumulation, different summation order.
++            if _use_skinny(pair, down):
++                hidden = _skinny_gemm(pair, down)
++            else:
++                hidden = torch.bmm(pair, down.transpose(1, 2))
+             gain_forget = torch.bmm(hidden, up.transpose(1, 2), out_dtype=torch.float32)
+         return blend_rms_norm(dest, message, gain_forget, norm_weight, norm_eps)
+ 
+@@ -188,6 +221,7 @@ class Inkling2LoopModel(Inkling2Model):
              (queries[:, 0], kv_queries[:, 0], kv_queries[:, 1], queries[:, 1]), 1
          )
          self.message_queries.copy_(stacked * self.hidden_size**-0.5)
@@ -65,7 +66,7 @@
  
      def _make_layer(
          self,
-@@ -306,8 +341,14 @@
+@@ -320,8 +354,14 @@ class Inkling2LoopModel(Inkling2Model):
              )
          else:
              # The MoE output is all-reduced (in bf16) inside layer.mlp.

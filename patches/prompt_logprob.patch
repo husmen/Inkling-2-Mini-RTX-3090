@@ -1,6 +1,8 @@
+diff --git a/vllm/v1/worker/gpu/sample/prompt_logprob.py b/vllm/v1/worker/gpu/sample/prompt_logprob.py
+index c5d99ac1..ed0de8f7 100644
 --- a/vllm/v1/worker/gpu/sample/prompt_logprob.py
 +++ b/vllm/v1/worker/gpu/sample/prompt_logprob.py
-@@ -17,7 +17,10 @@
+@@ -17,7 +17,10 @@ from vllm.v1.worker.gpu.sample.logprob import (
      compute_topk_scores,
  )
  

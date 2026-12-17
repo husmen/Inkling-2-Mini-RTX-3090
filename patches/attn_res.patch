@@ -1,6 +1,8 @@
+diff --git a/vllm/models/inkling2/nvidia/ops/attn_res.py b/vllm/models/inkling2/nvidia/ops/attn_res.py
+index 8069d7ad..763c5647 100644
 --- a/vllm/models/inkling2/nvidia/ops/attn_res.py
 +++ b/vllm/models/inkling2/nvidia/ops/attn_res.py
-@@ -10,6 +10,8 @@
+@@ -10,6 +10,8 @@ goes through the following sublayer's RMSNorm in the same kernel, or is
  returned as is (fp32) without a norm weight.
  """
  
@@ -9,10 +11,11 @@
  import torch
  
  from vllm.models.inkling2.nvidia.ops.norm import rsqrt
-@@ -168,6 +170,94 @@
+@@ -170,6 +172,96 @@ def _attn_res_kernel(
+         tl.store(out + offs, acc.to(Out.dtype.element_ty), mask)
  
  
- @triton.jit
++@triton.jit
 +def _attn_res_2pass_kernel(
 +    Stack,
 +    Last,
@@ -31,13 +34,15 @@
 +    APPLY_NORM: tl.constexpr,
 +    BLOCK_N: tl.constexpr,
 +    BLOCK_D: tl.constexpr,
++    launch_pdl: tl.constexpr,
 +):
 +    """Prefill variant (sm8x): the three BLOCK_D chunks of a row are mixed once and kept in registers, so the
 +    sources are read twice instead of three times (the row kernel's trick, at prefill block sizes). The
 +    arithmetic order is the one of `_attn_res_kernel` (pass 1 vector fma over chunks, then a single sum;
 +    pass 2 scalar `sum_sq` in chunk order), so the output is bit-identical. D must be 3 * BLOCK_D with the
 +    last chunk masked (D=2304, BLOCK_D=1024); the wrapper only selects it for that shape."""
-+    tl.extra.cuda.gdc_wait()
++    if launch_pdl:
++        tl.extra.cuda.gdc_wait()
 +    t = tl.program_id(1).to(tl.int64)
 +    q_off = tl.program_id(0) * D
 +    row_off = t * D
@@ -100,11 +105,10 @@
 +        tl.store(out + o2, a2.to(Out.dtype.element_ty), m2)
 +
 +
-+@triton.jit
+ @triton.jit
  def _attn_res_row_kernel(
      Stack,
-     Last,
-@@ -301,6 +391,9 @@
+@@ -306,6 +398,9 @@ def attn_res(
          _attn_res_row_kernel[grid](
              *args, **meta, BLOCK_A=block_a, BLOCK_B=block_b, num_warps=8
          )

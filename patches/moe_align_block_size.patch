@@ -1,6 +1,8 @@
+diff --git a/vllm/model_executor/layers/fused_moe/moe_align_block_size.py b/vllm/model_executor/layers/fused_moe/moe_align_block_size.py
+index 66347530..4eeeeea3 100644
 --- a/vllm/model_executor/layers/fused_moe/moe_align_block_size.py
 +++ b/vllm/model_executor/layers/fused_moe/moe_align_block_size.py
-@@ -6,7 +6,7 @@
+@@ -6,7 +6,7 @@ from typing import Literal, overload
  import torch
  
  from vllm import _custom_ops as ops
@@ -9,7 +11,7 @@
  from vllm.utils.math_utils import round_up
  
  
-@@ -150,16 +150,51 @@
+@@ -150,16 +150,51 @@ def moe_align_block_size(
      )
      num_tokens_post_pad = torch.empty((1), dtype=torch.int32, device=topk_ids.device)
  
@@ -71,7 +73,7 @@
  
      if expert_map is not None and not ignore_invalid_experts:
          expert_ids = expert_map[expert_ids]
-@@ -256,3 +291,304 @@
+@@ -256,3 +291,304 @@ def batched_moe_align_block_size(
      )
  
      return sorted_ids, expert_ids, num_tokens_post_pad

@@ -1,0 +1,14 @@
+diff --git a/vllm/models/inkling2/nvidia/ops/sconv.py b/vllm/models/inkling2/nvidia/ops/sconv.py
+index f4574fca..48ecb1b6 100644
+--- a/vllm/models/inkling2/nvidia/ops/sconv.py
++++ b/vllm/models/inkling2/nvidia/ops/sconv.py
+@@ -263,7 +263,8 @@ def _conv(
+         + (safe_slot % N)[:, None] * stride_c_n
+         + cache_col[None, :]
+     )
+-    tl.store(dst, cur, mask=tc_mask & valid[:, None])
++    # sm8x recipe patch: block 0 is the null block (VLLM_SCONV_TAIL maps tokens below a step's tail there).
++    tl.store(dst, cur, mask=tc_mask & (slot >= N)[:, None])
+ 
+     tap_args = (
+         x_ptr,
